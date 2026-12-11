@@ -430,12 +430,60 @@
             var liveIndex =
                 parts.indexOf('live');
 
-            if (
-                liveIndex === -1 || !parts[liveIndex + 1] || !parts[liveIndex + 2]) {
-                document.body.innerHTML =
-                    '<div id="errorMessage">' +
-                    '参数错误' +
-                    '</div>';
+            var isLivePath =
+                liveIndex !== -1 && parts[liveIndex + 1] && parts[liveIndex + 2];
+
+            /*
+             * H5 镜像路径（/web/ 后面就是 H5 自己的路径，查询参数原样带给内页）：
+             * /web/pages/...           商城 H5
+             * /web/admin_spread/...    团长端 H5
+             * 微信授权、支付回来时把结果一并带给内页
+             */
+            if (!isLivePath) {
+                var h5Path =
+                    window.location.pathname.replace(/^\/web\//, '');
+
+                if (h5Path === 'admin_spread') {
+                    h5Path = 'admin_spread/';
+                }
+
+                // 地址栏被补了末尾斜杠时补回 index
+                if (/^pages\/.*\/$/.test(h5Path)) {
+                    h5Path += 'index';
+                }
+
+                if (!/^(pages|admin_spread)\//.test(h5Path)) {
+                    document.body.innerHTML =
+                        '<div id="errorMessage">' +
+                        '参数错误' +
+                        '</div>';
+
+                    return;
+                }
+
+                var h5Params =
+                    new URLSearchParams(
+                        window.location.search);
+
+                if (oauthCode && oauthState) {
+                    h5Params.set('oauth_code', oauthCode);
+                    h5Params.set('oauth_state', oauthState);
+                }
+
+                if (payResult) {
+                    h5Params.set('pay_result', payResult);
+                    h5Params.set('pay_key', payKey);
+                }
+
+                var h5Query =
+                    h5Params.toString();
+
+                // 标题由内页通过 live-share-info 消息告知
+                document.title = '加载中...';
+
+                liveFrame.src =
+                    LIVE_ORIGIN + '/' + h5Path +
+                    (h5Query ? '?' + h5Query : '');
 
                 return;
             }
